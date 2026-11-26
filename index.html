@@ -286,7 +286,10 @@ function bonusShop(shopId){ return !NO_BONUS_SHOPS.includes(shopId); }
 const BONUS_TIERS = [ {from:100, pct:1}, {from:95, pct:0.5} ];
 
 const EMP_COLORS = ['#E87A1E','#4A9EE2','#4CAF50','#B07CE0','#E24B4A','#20A89F','#EFA027','#8A8A8A'];
-const ROLES = { owner:'Владелец', manager:'Управляющий', seller:'Продавец' };
+const ROLES = { owner:'Владелец', manager:'Управляющий', seller:'Продавец', scheduler:'Графики' };
+// Кто ведёт графики по всей сети: видит и правит графики всех точек, но не видит ЗП, выручку и планы.
+// Сравнивается первое слово имени при входе (без учёта регистра). Роль можно задать и в таблице: scheduler / графики.
+const SCHEDULER_NAMES = ['роман'];
 /* ══════════════════════════════════════════════════════════════════
    СОСТОЯНИЕ
    ══════════════════════════════════════════════════════════════════ */
@@ -321,6 +324,16 @@ function toast(msg,dur=2500){ const t=document.getElementById('toast'); t.textCo
 function shopName(id){ const s=appData.shops.find(s=>s.id===id); return s?s.name:id; }
 function activeShop(){ return viewShop || (currentUser&&currentUser.shop); }
 function isBoss(){ return currentUser && (currentUser.role==='owner'||currentUser.role==='manager'); }
+function isSched(){ return !!currentUser && currentUser.role==='scheduler'; }
+function canSeeAllShops(){ return isBoss()||isSched(); }
+function applyLocalRole(u){
+  if(!u) return u;
+  const r=String(u.role||'').trim().toLowerCase();
+  if(['scheduler','графики','график','графист'].includes(r)) u.role='scheduler';
+  const first=String(u.name||'').trim().split(/\s+/)[0].toLowerCase();
+  if(u.role!=='owner'&&u.role!=='manager'&&SCHEDULER_NAMES.includes(first)) u.role='scheduler';
+  return u;
+}
 function shopSelHTML(){
   if(!isBoss()) return shopName(activeShop());
   return `<select onchange="onOwnerShop(this.value)"
@@ -511,7 +524,7 @@ function saveErr(e){ toast('⚠ НЕ сохранено в таблицу: '+(e.
    НАВИГАЦИЯ
    ══════════════════════════════════════════════════════════════════ */
 function showScreen(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById('sc-'+id).classList.add('active'); }
-function tabOrder(){ return isBoss()?['owner','people']:['main','salary']; }
+function tabOrder(){ return isBoss()?['owner','people']:isSched()?['people']:['main','salary']; }
 function applyRoleTabs(){
   const tabs=document.querySelectorAll('#tabbar .tab:not(#tab-net)');
   const map={main:0,salary:1,people:2};
@@ -571,17 +584,17 @@ async function doLogin(){
   if(!GAS_URL){
     const shop=appData.shops.find(s=>s.id===shopId);
     const role=(name.toLowerCase().includes('свет')||name.toLowerCase()==='owner')?'owner':'seller';
-    currentUser={name,shop:shopId,shopName:shop?shop.name:shopId,role};
+    currentUser=applyLocalRole({name,shop:shopId,shopName:shop?shop.name:shopId,role});
     return finishLogin();
   }
   status.textContent='Проверяю…'; status.style.color='var(--t3)';
   try{
     const r=await gasGet({action:'login',name,shop:shopId,pin});
-    if(r.ok){ currentUser=r.user; finishLogin(); }
+    if(r.ok){ currentUser=applyLocalRole(r.user); finishLogin(); }
     else{ status.textContent='✗ '+(r.error||'Неверный пароль'); status.style.color='var(--red)'; }
   }catch(e){
     const shop=appData.shops.find(s=>s.id===shopId);
-    currentUser={name,shop:shopId,shopName:shop?shop.name:shopId,role:'seller'};
+    currentUser=applyLocalRole({name,shop:shopId,shopName:shop?shop.name:shopId,role:'seller'});
     status.textContent='⚠ Демо-режим (нет связи)'; finishLogin();
   }
 }
@@ -596,7 +609,7 @@ function finishLogin(){
     ss.value=viewShop||appData.shops[0].id; viewShop=ss.value;
   }else ss.style.display='none';
   applyRoleTabs();
-  switchTab(isBoss()?'owner':'main');
+  switchTab(isBoss()?'owner':isSched()?'people':'main');
   syncData();
 }
 function onOwnerShop(id){
@@ -687,13 +700,13 @@ function normalizeData(){
 function shopEmployees(shopId){
   const set=[];
   (appData.employees||[]).filter(e=>resolveShopId(e.shop)===shopId).forEach(e=>{ if(!set.includes(e.name)) set.push(e.name); });
-  if(currentUser&&currentUser.shop===shopId&&!set.includes(currentUser.name)) set.push(currentUser.name);
+  if(currentUser&&!isSched()&&currentUser.shop===shopId&&!set.includes(currentUser.name)) set.push(currentUser.name);
   return set.map((name,i)=>({name,color:EMP_COLORS[i%EMP_COLORS.length]}));
 }
 function allEmployees(){
   const seen={}, out=[];
   (appData.employees||[]).forEach(e=>{ if(!e||!e.name||seen[e.name]) return; seen[e.name]=1; out.push({name:e.name,shop:resolveShopId(e.shop)}); });
-  if(currentUser&&!seen[currentUser.name]) out.push({name:currentUser.name,shop:currentUser.shop});
+  if(currentUser&&!isSched()&&!seen[currentUser.name]) out.push({name:currentUser.name,shop:currentUser.shop});
   return out.map((e,i)=>({...e,color:EMP_COLORS[i%EMP_COLORS.length]}));
 }
 function allEmpColor(name){ const e=allEmployees().find(x=>x.name===name); return e?e.color:'var(--t3)'; }
@@ -1144,9 +1157,9 @@ function openSchedDay(shopId,iso){
           <input id="sd-mh" type="number" step="0.5" min="0" max="${FULL*1.5}" value="${model.mainH}">
           <button class="qty-btn" id="mh-p">+</button></div>
         <span class="hrs-full">из ${FULL}</span></div>
-        <div class="hrs-row"><span class="tx">Выручка · ${firstName(model.main)}</span>
+        ${isSched()?'':`<div class="hrs-row"><span class="tx">Выручка · ${firstName(model.main)}</span>
           <input id="sd-mr" type="number" inputmode="numeric" placeholder="0" value="${model.mainR||''}" style="width:100px;text-align:right"></div>
-        ${model.mainH<FULL?payHint(model.main,model.mainH):''}`:''}
+        ${model.mainH<FULL?payHint(model.main,model.mainH):''}`}`:''}
       <div class="div" style="margin:12px 0"></div>
       <div class="sub-toggle"><div class="tx">Подмена<span>кто-то выходит вместо основного</span></div>
         <button class="switch ${model.subOn?'on':''}" id="sd-sw"></button></div>
@@ -1167,9 +1180,9 @@ function openSchedDay(shopId,iso){
           <input id="sd-sh" type="number" step="0.5" min="0" max="${FULL*1.5}" value="${model.subH}">
           <button class="qty-btn" id="sh-p">+</button></div>
         <span class="hrs-full">из ${FULL}</span></div>
-        <div class="hrs-row"><span class="tx">Выручка · ${firstName(model.sub)}</span>
+        ${isSched()?'':`<div class="hrs-row"><span class="tx">Выручка · ${firstName(model.sub)}</span>
           <input id="sd-sr" type="number" inputmode="numeric" placeholder="0" value="${model.subR||''}" style="width:100px;text-align:right"></div>
-        ${payHint(model.sub,model.subH)}`:''}
+        ${payHint(model.sub,model.subH)}`}`:''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px">
         <button class="btn btn-gy" id="sd-clear">Очистить</button>
         <button class="btn" id="sd-save">Сохранить</button></div>`);
@@ -1202,7 +1215,8 @@ async function saveSchedDay(shopId,iso,cell){
   let failed=null;
   try{ await gasPost({action:'saveSchedule',shop:shopId,shopName:shopName(shopId),date:iso,month:m,cell:cell||null}); }
   catch(e){ failed=e; }
-  if(cell && !failed){
+  // У «Графиков» поля выручки скрыты — выручку не трогаем
+  if(cell && !failed && !isSched()){
     const put=async(name,amount,hours)=>{
       if(!name||!(+amount)) return;
       const ex=appData.revenue.find(r=>r.shop===shopId&&r.date===ru&&r.employee===name);
@@ -1311,8 +1325,17 @@ function alertsHTML(){
 function renderPeople(){
   if(!currentUser) return;
   const sid=peopleShop||activeShop();
-  document.getElementById('pe-sub').textContent=shopName(sid);
+  document.getElementById('pe-sub').textContent=(isSched()?'Графики · ':'')+shopName(sid);
   const body=document.getElementById('people-body');
+  if(isSched()){
+    body.innerHTML=`
+    <div class="card"><div class="card-title"><i class="ti ti-building-store"></i><span class="t">Точка</span></div>
+      <div class="filter-row">${appData.shops.map(s=>`<button class="flt-btn ${s.id===sid?'active':''}" onclick="peopleShop='${s.id}';renderPeople()">${s.name}</button>`).join('')}</div>
+    </div>
+    <div id="pe-sched"></div>`;
+    drawSchedule('pe-sched',sid);
+    return;
+  }
   body.innerHTML=`
     <div class="card"><div class="card-title"><i class="ti ti-building-store"></i><span class="t">Точка</span></div>
       <div class="filter-row">${appData.shops.map(s=>`<button class="flt-btn ${s.id===sid?'active':''}" onclick="peopleShop='${s.id}';renderPeople()">${s.name}</button>`).join('')}</div>

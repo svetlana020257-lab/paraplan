@@ -174,6 +174,27 @@ html,body{background:var(--bg);color:var(--t1);font-family:var(--font-body);max-
 .switch.on{background:var(--or)}
 .switch.on::after{left:22px}
 
+.sh-row{display:flex;align-items:stretch;gap:8px;padding:9px 0;border-top:1px solid var(--border)}
+.sh-row:first-child{border-top:none;padding-top:0}
+.sh-name{width:96px;flex-shrink:0;font-size:13px;font-weight:700;display:flex;align-items:center}
+.sh-day{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;cursor:pointer;border-radius:9px;padding:5px 7px;background:var(--s2);border:1px solid transparent}
+.sh-day.empty{border-color:rgba(226,75,74,.55);background:rgba(226,75,74,.10)}
+.sh-day .who{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh-day .sw{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.sh-day .sw.sub{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.45) 0 2px,transparent 2px 4px)}
+.sh-day .no{font-size:12px;font-weight:700;color:var(--red)}
+.sh-head{display:flex;gap:8px;font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.sh-head span:first-child{width:96px;flex-shrink:0}.sh-head span{flex:1}
+.ga-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.ga{border-collapse:separate;border-spacing:2px;font-size:10px}
+table.ga th{font-weight:700;color:var(--t3);padding:2px 0;min-width:40px;text-align:center}
+table.ga th.we{color:var(--or)} table.ga th.td{color:#fff;background:var(--or);border-radius:6px}
+table.ga td{height:34px;min-width:40px;max-width:40px;border-radius:6px;background:var(--s2);cursor:pointer;vertical-align:middle;text-align:center;padding:1px}
+table.ga td.empty{background:rgba(226,75,74,.12)} table.ga td.past{opacity:.55}
+table.ga td .t{display:block;color:#fff;border-radius:4px;font-weight:700;padding:1px 2px;margin:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+table.ga td .t.sub{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.3) 0 3px,transparent 3px 6px)}
+table.ga .nm{position:sticky;left:0;z-index:2;background:var(--s1);box-shadow:6px 0 0 var(--s1),-2px 0 0 var(--s1);min-width:84px;max-width:84px;text-align:left;font-size:11px;font-weight:700;padding-right:4px;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.ga .nm small{display:block;color:var(--red);font-size:9px;font-weight:600}
 .mono-hint{font-size:11px;color:var(--t3);line-height:1.5;margin-top:8px}
 .hrs-row{display:flex;align-items:center;gap:9px;background:var(--s2);border-radius:11px;padding:9px 11px;margin-top:9px}
 .hrs-row .tx{font-size:13px;font-weight:600;flex:1}
@@ -252,10 +273,30 @@ html,body{background:var(--bg);color:var(--t1);font-family:var(--font-body);max-
   <div class="body" id="people-body"></div>
 </div>
 
+<!-- ═══════════ СМЕНЫ: кто сегодня и завтра ═══════════ -->
+<div class="screen" id="sc-shifts">
+  <div class="hdr"><div class="hdr-logo">П</div>
+    <div style="flex:1"><h1>Смены</h1><p id="shf-sub">Кто работает сегодня и завтра</p></div>
+    <button class="hdr-action" onclick="loadAllSchedules(true)"><i class="ti ti-refresh" id="shf-sync"></i></button>
+  </div>
+  <div class="body" id="shifts-body"></div>
+</div>
+
+<!-- ═══════════ ГРАФИКИ ВСЕХ ТОЧЕК ═══════════ -->
+<div class="screen" id="sc-allsched">
+  <div class="hdr"><div class="hdr-logo">П</div>
+    <div style="flex:1"><h1>Графики</h1><p>Все точки на месяц</p></div>
+    <button class="hdr-action" onclick="loadAllSchedules(true,gaMonth)"><i class="ti ti-refresh"></i></button>
+  </div>
+  <div class="body" id="allsched-body"></div>
+</div>
+
 <!-- TAB BAR -->
 <div class="tabs" id="tabbar" style="display:none">
   <button class="tab" onclick="switchTab('main')"><i class="ti ti-layout-dashboard"></i>Смена<div class="tab-dot"></div></button>
   <button class="tab" onclick="switchTab('salary')"><i class="ti ti-cash"></i>ЗП<div class="tab-dot"></div></button>
+  <button class="tab" onclick="switchTab('shifts')"><i class="ti ti-user-check"></i>Смены<div class="tab-dot"></div></button>
+  <button class="tab" onclick="switchTab('allsched')"><i class="ti ti-table"></i>Графики<div class="tab-dot"></div></button>
   <button class="tab" onclick="switchTab('people')"><i class="ti ti-users"></i>Люди<div class="tab-dot"></div></button>
 </div>
 
@@ -524,10 +565,10 @@ function saveErr(e){ toast('⚠ НЕ сохранено в таблицу: '+(e.
    НАВИГАЦИЯ
    ══════════════════════════════════════════════════════════════════ */
 function showScreen(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById('sc-'+id).classList.add('active'); }
-function tabOrder(){ return isBoss()?['owner','people']:isSched()?['people']:['main','salary']; }
+function tabOrder(){ return isBoss()?['owner','shifts','allsched','people']:isSched()?['shifts','allsched','people']:['main','salary']; }
 function applyRoleTabs(){
   const tabs=document.querySelectorAll('#tabbar .tab:not(#tab-net)');
-  const map={main:0,salary:1,people:2};
+  const map={main:0,salary:1,shifts:2,allsched:3,people:4};
   tabs.forEach(t=>t.style.display='none');
   let net=document.getElementById('tab-net');
   if(isBoss() && !net){
@@ -551,6 +592,8 @@ function switchTab(tab){
   else if(tab==='people') renderPeople();
   else if(tab==='owner') renderOwner();
   else if(tab==='salary') renderSalary();
+  else if(tab==='shifts') renderShifts();
+  else if(tab==='allsched') renderAllSched();
 }
 function refreshScreen(){
   if(!currentUser) return;
@@ -559,6 +602,8 @@ function refreshScreen(){
   else if(a==='sc-salary') renderSalary();
   else if(a==='sc-people') renderPeople();
   else if(a==='sc-owner') renderOwner();
+  else if(a==='sc-shifts') renderShifts();
+  else if(a==='sc-allsched') renderAllSched();
   else if(a==='sc-day' && dayDate) renderDayDetail(dayDate,dayShop);
 }
 
@@ -609,7 +654,7 @@ function finishLogin(){
     ss.value=viewShop||appData.shops[0].id; viewShop=ss.value;
   }else ss.style.display='none';
   applyRoleTabs();
-  switchTab(isBoss()?'owner':isSched()?'people':'main');
+  switchTab(isBoss()?'owner':isSched()?'shifts':'main');
   syncData();
 }
 function onOwnerShop(id){
@@ -1230,6 +1275,7 @@ async function saveSchedDay(shopId,iso,cell){
   if(failed) saveErr(failed); else toast('✓ Смена записана в таблицу');
   closeSheet();
   redrawSched();
+  { const a=document.querySelector('.screen.active'); if(a&&(a.id==='sc-shifts'||a.id==='sc-allsched')) refreshScreen(); }
   if(salTarget) loadSalaryInto(salTarget.shop,salTarget.id);
 }
 
@@ -1319,6 +1365,88 @@ function alertsHTML(){
       <div style="font-size:11px;color:var(--t3);margin-top:2px">${a.s}</div></div>`).join('')}
     ${A.length>8?`<div class="mono-hint">…и ещё ${A.length-8}</div>`:''}
   </div>`;
+}
+
+
+/* ─── ГРАФИКИ ВСЕХ ТОЧЕК: загрузка ─── */
+// Графики по точкам грузятся параллельно и кэшируются по месяцам; повторно — только по кнопке ↻
+const schedLoaded={};   // 'YYYY-MM' → true
+let gaMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+async function loadAllSchedules(force,md){
+  const months=md?[md]:[new Date(),(()=>{const t=new Date();t.setDate(t.getDate()+1);return t;})()];
+  const keys=[...new Set(months.map(d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`))].filter(k=>force||!schedLoaded[k]);
+  if(!keys.length) return;
+  const ic=document.getElementById('shf-sync'); if(ic) ic.style.animation='spin .8s linear infinite';
+  let cached={}; try{ cached=JSON.parse(localStorage.getItem('paraplan_sched')||'{}'); }catch(e){}
+  appData.schedule={...cached,...(appData.schedule||{})};
+  let fail=0;
+  if(GAS_URL) await Promise.all(keys.flatMap(m=>appData.shops.map(s=>
+    gasGet({action:'getSchedule',shop:s.id,month:m}).then(r=>{ if(r.ok&&r.data) Object.assign(appData.schedule,r.data); }).catch(()=>{fail++;}))));
+  keys.forEach(k=>schedLoaded[k]=true);
+  try{ localStorage.setItem('paraplan_sched',JSON.stringify(appData.schedule)); }catch(e){}
+  if(ic) ic.style.animation='';
+  if(fail) toast('⚠ Не все графики загрузились ('+fail+'). Показаны сохранённые.');
+  else if(force) toast('✓ Графики обновлены');
+  const a=document.querySelector('.screen.active');
+  if(a&&a.id==='sc-shifts') renderShifts(true); if(a&&a.id==='sc-allsched') renderAllSched(true);
+}
+function isoOf(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function cellOf(shopId,iso){ return (appData.schedule||{})[shopId+':'+iso]; }
+
+/* ─── СМЕНЫ: кто сегодня и завтра ─── */
+function renderShifts(noLoad){
+  if(!currentUser) return;
+  const t=new Date(), tm=new Date(); tm.setDate(tm.getDate()+1);
+  const isoT=isoOf(t), isoM=isoOf(tm);
+  const who=(shopId,iso)=>{
+    const c=cellOf(shopId,iso), FULL=shopHours(shopId);
+    if(!c||(!c.main&&!c.sub)) return `<div class="sh-day empty" onclick="openSchedDay('${shopId}','${iso}')"><span class="no">никого</span></div>`;
+    const line=(n,h,sub)=>`<div class="who"><span class="sw ${sub?'sub':''}" style="background:${empColor(shopId,n)}"></span>${sub?'↺ ':''}${firstName(n)}${h&&h<FULL?` · ${h}ч`:''}</div>`;
+    return `<div class="sh-day" onclick="openSchedDay('${shopId}','${iso}')">${c.main?line(c.main,c.mainH,false):''}${c.sub?line(c.sub,c.subH,true):''}</div>`;
+  };
+  const emptyT=appData.shops.filter(s=>{const c=cellOf(s.id,isoT);return !c||(!c.main&&!c.sub);});
+  const emptyM=appData.shops.filter(s=>{const c=cellOf(s.id,isoM);return !c||(!c.main&&!c.sub);});
+  const loaded=schedLoaded[isoT.slice(0,7)]&&schedLoaded[isoM.slice(0,7)];
+  document.getElementById('shf-sub').textContent=`Сегодня ${t.getDate()}.${pad(t.getMonth()+1)} · завтра ${tm.getDate()}.${pad(tm.getMonth()+1)}`;
+  const warn=(arr,word)=>arr.length?`<div class="card" style="border-color:var(--red);margin-bottom:10px"><div class="card-title" style="margin-bottom:4px"><i class="ti ti-alert-triangle" style="color:var(--red)"></i><span class="t">${word} никого · ${arr.length}</span></div>
+    <div style="font-size:12px;color:var(--t2)">${arr.map(s=>s.name).join(', ')}</div></div>`:'';
+  document.getElementById('shifts-body').innerHTML=(loaded?warn(emptyT,'Сегодня')+warn(emptyM,'Завтра'):'')+
+    `<div class="card"><div class="sh-head"><span>Точка</span><span>Сегодня · ${DOW[t.getDay()]}</span><span>Завтра · ${DOW[tm.getDay()]}</span></div>
+      ${appData.shops.map(s=>`<div class="sh-row"><div class="sh-name">${s.name}</div>${who(s.id,isoT)}${who(s.id,isoM)}</div>`).join('')}
+      <div class="mono-hint">${loaded?'Нажми на смену, чтобы поменять продавца или поставить подмену. ↺ — подмена.':'Загружаю графики всех точек…'}</div></div>`;
+  if(!noLoad) loadAllSchedules(false);
+}
+
+/* ─── ГРАФИКИ: все точки на месяц ─── */
+function gaNav(n){ gaMonth=new Date(gaMonth.getFullYear(),gaMonth.getMonth()+n,1); renderAllSched(); }
+function renderAllSched(noLoad){
+  if(!currentUser) return;
+  const y=gaMonth.getFullYear(), mo=gaMonth.getMonth(), daysIn=new Date(y,mo+1,0).getDate(), today=todayISO();
+  const key=`${y}-${pad(mo+1)}`, loaded=schedLoaded[key];
+  let head='<th class="nm"></th>';
+  for(let d=1;d<=daysIn;d++){ const iso=`${key}-${pad(d)}`, dw=new Date(y,mo,d).getDay();
+    head+=`<th class="${iso===today?'td':(dw===0||dw===6)?'we':''}">${d}<br>${DOW[dw]}</th>`; }
+  const rows=appData.shops.map(s=>{
+    let empty=0, cells='';
+    for(let d=1;d<=daysIn;d++){
+      const iso=`${key}-${pad(d)}`, c=cellOf(s.id,iso), past=iso<today;
+      const has=c&&(c.main||c.sub); if(!has&&!past) empty++;
+      cells+=`<td class="${has?'':'empty'} ${past?'past':''}" onclick="openSchedDay('${s.id}','${iso}')">${has?
+        (c.main?`<span class="t" style="background:${empColor(s.id,c.main)}">${firstName(c.main).slice(0,6)}</span>`:'')+
+        (c.sub?`<span class="t sub" style="background:${empColor(s.id,c.sub)}">↺${firstName(c.sub).slice(0,5)}</span>`:''):''}</td>`;
+    }
+    return `<tr><td class="nm">${s.name}${loaded&&empty?`<small>пусто: ${empty} дн.</small>`:''}</td>${cells}</tr>`;
+  }).join('');
+  document.getElementById('allsched-body').innerHTML=`<div class="card">
+    <div style="display:flex;align-items:center;margin-bottom:12px">
+      <button class="qty-btn" onclick="gaNav(-1)">‹</button>
+      <span style="flex:1;text-align:center;font-family:var(--font-head);font-weight:700">${MON_NOM[mo]} ${y}</span>
+      <button class="qty-btn" onclick="gaNav(1)">›</button></div>
+    <div class="ga-wrap"><table class="ga"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="mono-hint">${loaded?'Листай таблицу вбок. Красным — дни без продавца. Нажми на клетку, чтобы назначить смену или подмену (↺).':'Загружаю графики всех точек…'}</div></div>`;
+  // прокрутить к сегодняшнему дню
+  if(key===today.slice(0,7)) requestAnimationFrame(()=>{ const w=document.querySelector('#allsched-body .ga-wrap'), th=w&&w.querySelector('th.td'); if(th) w.scrollLeft=Math.max(0,th.offsetLeft-120); });
+  if(!noLoad&&!loaded) loadAllSchedules(false,gaMonth);
 }
 
 /* ─── ЛЮДИ: план, ЗП и график по любой точке ─── */

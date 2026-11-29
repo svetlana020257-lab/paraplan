@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --or:#F26B1D; --or2:#FFF1E8; --bk:#1E1E1E; --gr:#8A8A8A; --ln:#ECECEC; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; color:var(--bk); background:#F6F6F6; font-size:14px; }
+  header { background:var(--bk); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; } header h1 b { color:var(--or); }
+  nav { display:flex; gap:6px; flex-wrap:wrap; }
+  nav a { color:#ddd; text-decoration:none; padding:7px 12px; border-radius:8px; cursor:pointer; }
+  nav a.on { background:var(--or); color:#fff; }
+  .wrap { max-width:1100px; margin:0 auto; padding:14px; }
+  .card { background:#fff; border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  h2 { font-size:16px; margin:0 0 12px; }
+  .btn { border:0; border-radius:10px; background:var(--or); color:#fff; font-size:14px; font-weight:700; padding:10px 14px; cursor:pointer; }
+  .btn.ghost { background:#fff; color:var(--bk); border:1.5px solid var(--ln); font-weight:600; }
+  .btn.sm { padding:6px 10px; font-size:13px; }
+  .btn:disabled { opacity:.5; }
+  input, select { font-size:14px; padding:9px 10px; border:1.5px solid var(--ln); border-radius:9px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; color:var(--gr); font-weight:600; padding:6px 8px; border-bottom:2px solid var(--ln); }
+  td { padding:8px; border-bottom:1px solid var(--ln); vertical-align:top; }
+  .ok { color:#13693A; font-weight:700; } .no { color:#C0392B; font-weight:700; } .mut { color:var(--gr); font-size:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; }
+  .pt { border:1.5px solid var(--ln); border-radius:10px; padding:10px; }
+  .pt.ok { border-color:#9ED9B3; background:#F0FAF3; }
+  .res { white-space:pre-wrap; background:var(--or2); border-radius:10px; padding:12px; margin-top:12px; display:none; line-height:1.5; }
+  .res a { color:var(--or); word-break:break-all; }
+  .sug { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .sug button { border:1.5px solid var(--ln); background:#fff; border-radius:8px; padding:5px 8px; font-size:12px; cursor:pointer; text-align:left; }
+  .sug button:hover { border-color:var(--or); background:var(--or2); }
+  .sug button i { color:var(--gr); font-style:normal; }
+  .done { opacity:.35; pointer-events:none; }
+  .pin { max-width:320px; margin:60px auto; text-align:center; }
+  .pin input { width:100%; font-size:20px; text-align:center; margin:12px 0; }
+  .hide { display:none; }
+  .flex { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<div id="login" class="card pin">
+  <h2>Параплан · Заявки — управление</h2>
+  <input type="password" id="pin" placeholder="Пин" inputmode="numeric">
+  <button class="btn" id="enter" style="width:100%">Войти</button>
+  <div class="mut" id="lerr" style="margin-top:10px"></div>
+</div>
+
+<div id="app" class="hide">
+<header>
+  <h1><b>Параплан</b> · Заявки</h1>
+  <nav>
+    <a data-t="t1" class="on">Обзор</a><a data-t="t2">Привязка товаров</a><a data-t="t3">Заявки</a><a data-t="t4">Распределение</a>
+  </nav>
+</header>
+<div class="wrap">
+
+  <!-- ОБЗОР -->
+  <div id="t1">
+    <div class="card">
+      <h2 id="wkTitle">Заявки</h2>
+      <div class="grid" id="pts"></div>
+    </div>
+    <div class="card">
+      <h2>Данные</h2>
+      <div class="flex" style="margin-bottom:12px">
+        <button class="btn" id="bSync">Обновить остатки склада (МойСклад)</button>
+        <span class="mut" id="msInfo"></span>
+      </div>
+      <div class="flex" style="margin-bottom:12px">
+        <button class="btn" id="bLoad">Загрузить прайсы из папки</button>
+        <a class="mut" id="inF" target="_blank">открыть папку для прайсов</a>
+      </div>
+      <table><thead><tr><th>Поставщик</th><th>Прайс загружен</th><th>Без привязки</th></tr></thead><tbody id="sups"></tbody></table>
+      <div class="res" id="r1"></div>
+    </div>
+    <div class="card">
+      <h2>Склад в МойСкладе</h2>
+      <div class="flex"><select id="stores"><option>— нажмите «Показать склады» —</option></select>
+        <button class="btn ghost" id="bStores">Показать склады</button><button class="btn ghost" id="bSetStore">Выбрать этот</button></div>
+      <p class="mut">Таблица с данными: <a id="ssUrl" target="_blank">открыть</a> · Правила выбора поставщика — лист «Правила», точки — лист «Точки».</p>
+    </div>
+  </div>
+
+  <!-- ПРИВЯЗКА -->
+  <div id="t2" class="hide">
+    <div class="card">
+      <h2>Привязка позиций поставщика к нашей номенклатуре</h2>
+      <p class="mut">Привязанная позиция показывается продавцам как наш товар (с остатком склада), и система сама выбирает, у кого её заказать по правилам. Привязывать достаточно один раз — дальше держится по коду/названию поставщика. Сверху — то, что точки уже заказывали.</p>
+      <div class="flex">
+        <select id="bSup"></select>
+        <input id="bQ" placeholder="Фильтр по названию" style="flex:1;min-width:200px">
+        <button class="btn ghost" id="bAuto">Привязать все с похожестью ≥ 90%</button>
+      </div>
+      <div id="bList" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <!-- ЗАЯВКИ -->
+  <div id="t3" class="hide">
+    <div class="card">
+      <div class="flex"><h2 style="margin:0">Заявки на среду</h2><select id="oWk"></select></div>
+      <div id="oList" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <!-- РАСПРЕДЕЛЕНИЕ -->
+  <div id="t4" class="hide">
+    <div class="card">
+      <h2>Распределение: склад → поставщики</h2>
+      <p>1. Перед этим загрузите свежие прайсы (вкладка «Обзор»).<br>
+         2. Остатки склада обновятся из МойСклада автоматически.<br>
+         3. Склад: сначала точке, чью заявку закрывает целиком (из таких — кто просит больше); если целиком никому — остаток одной точке, ей дозаказ у поставщика.<br>
+         4. Остальное — поставщику по правилам (лист «Правила»), иначе где дешевле.</p>
+      <div class="flex"><select id="aWk"></select><button class="btn" id="bAlloc">Распределить</button></div>
+      <div class="res" id="r4"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+let PIN = '', ST = null, NOM = [], UNB = [];
+const $ = id => document.getElementById(id);
+function call(fn, ...a) { return new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a)); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+function linkify(t) { return esc(t).replace(/(https:\/\/[^\s]+)/g, '<a href="$1" target="_blank">$1</a>'); }
+async function busy(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = 'Подождите…'; try { await fn(); } catch (e) { alert('Ошибка: ' + e.message); } btn.disabled = false; btn.textContent = t; }
+function show(id, t) { const r = $(id); r.style.display = 'block'; r.innerHTML = linkify(t); }
+
+// та же похожесть, что в Logic.gs
+function norm(s) { return String(s == null ? '' : s).toLowerCase().replace(/ё/g,'е').replace(/(\d)([a-zа-я])/g,'$1 $2').replace(/([a-zа-я])(\d)/g,'$1 $2').replace(/[«»"'`()\[\],.;:!?\/\\|—–_+*#№-]/g,' ').replace(/\s+/g,' ').trim(); }
+const STOP = { 'с':1,'и':1,'для':1,'в':1,'на':1,'шт':1,'ароматом':1,'маркированный':1,'new':1 };
+function toks(s) { return norm(s).split(' ').filter(t => t && !STOP[t]); }
+function sim(A, B) {
+  if (!A.length || !B.length) return 0;
+  const w = t => /\d/.test(t) ? 2 : 1, sb = {}; B.forEach(t => sb[t] = 1); const sa = {}; let i = 0, tot = 0;
+  A.forEach(t => { if (sa[t]) return; sa[t] = 1; tot += w(t); if (sb[t]) i += w(t); });
+  Object.keys(sb).forEach(t => { if (!sa[t]) tot += w(t); });
+  return tot ? i / tot : 0;
+}
+
+$('enter').onclick = login; $('pin').onkeydown = e => { if (e.key === 'Enter') login(); };
+async function login() {
+  PIN = $('pin').value;
+  try { ST = await call('apiAdminStatus', PIN); } catch (e) { $('lerr').textContent = e.message; return; }
+  $('login').classList.add('hide'); $('app').classList.remove('hide');
+  drawStatus();
+}
+document.querySelectorAll('nav a').forEach(a => a.onclick = () => {
+  document.querySelectorAll('nav a').forEach(x => x.classList.toggle('on', x === a));
+  ['t1','t2','t3','t4'].forEach(t => $(t).classList.toggle('hide', t !== a.dataset.t));
+  if (a.dataset.t === 't2' && !UNB.length) loadUnbound();
+  if (a.dataset.t === 't3') loadOrders();
+});
+
+function drawStatus() {
+  $('wkTitle').textContent = 'Заявки на ' + ST.week.deadline + ' — ответили ' + ST.points.filter(p => p.at).length + ' из ' + ST.points.length;
+  $('pts').innerHTML = ST.points.map(p => '<div class="pt' + (p.at ? ' ok' : '') + '"><b>' + esc(p.p) + '</b><div class="mut">' +
+    (p.at ? '✓ ' + esc(p.at) + ' · ' + p.n + ' поз.' : 'ещё нет') + '</div></div>').join('');
+  $('msInfo').textContent = (ST.tokenSet ? '' : '⚠ не задан MS_TOKEN · ') + 'склад: ' + (ST.store || 'не выбран') + (ST.msSync ? ' · обновлено ' + ST.msSync : '');
+  $('inF').href = ST.inFolder; $('ssUrl').href = ST.ssUrl;
+  $('sups').innerHTML = ST.suppliers.map(s => '<tr><td><b>' + esc(s.name) + '</b></td><td>' + (s.loaded ? esc(s.loaded) : '<span class="no">нет</span>') +
+    '</td><td>' + (s.unbound ? s.unbound : '<span class="ok">0</span>') + '</td></tr>').join('');
+  $('bSup').innerHTML = ST.suppliers.map(s => '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.unbound + ')</option>').join('');
+  const wks = ST.weeks.length ? ST.weeks : [ST.week.key];
+  const opts = wks.map(w => '<option value="' + w + '">' + w.split('-').reverse().join('.') + '</option>').join('');
+  $('oWk').innerHTML = opts; $('aWk').innerHTML = opts;
+  const today = new Date().toISOString().slice(0, 10), past = wks.find(w => w <= today);
+  if (past) $('aWk').value = past;
+}
+async function refresh() { ST = await call('apiAdminStatus', PIN); drawStatus(); }
+
+$('bSync').onclick = () => busy($('bSync'), async () => { show('r1', await call('apiAdminSync', PIN)); await refresh(); });
+$('bLoad').onclick = () => busy($('bLoad'), async () => { show('r1', await call('apiAdminLoadPrices', PIN)); UNB = []; await refresh(); });
+$('bStores').onclick = () => busy($('bStores'), async () => {
+  const s = await call('apiAdminStores', PIN);
+  $('stores').innerHTML = s.map(n => '<option' + (n === ST.store ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
+});
+$('bSetStore').onclick = () => busy($('bSetStore'), async () => { show('r1', await call('apiAdminSetStore', PIN, $('stores').value)); await refresh(); });
+
+/* привязка */
+$('bSup').onchange = loadUnbound;
+let tq; $('bQ').oninput = () => { clearTimeout(tq); tq = setTimeout(drawUnbound, 200); };
+async function loadUnbound() {
+  $('bList').innerHTML = '<p class="mut">Загружаю…</p>';
+  const d = await call('apiAdminUnbound', PIN, $('bSup').value);
+  NOM = d.nom.map(r => ({ id: r[0], n: r[1], g: r[2], t: toks(r[1]) }));
+  UNB = d.list.map(o => Object.assign(o, { t: toks(o.name) }));
+  drawUnbound();
+}
+function suggest(o, n) {
+  return NOM.map(m => ({ m, s: sim(o.t, m.t) })).filter(x => x.s > 0.2).sort((a, b) => b.s - a.s).slice(0, n);
+}
+function drawUnbound() {
+  const q = norm($('bQ').value);
+  const list = UNB.filter(o => !o.done && (!q || norm(o.name).indexOf(q) >= 0)).slice(0, 40);
+  if (!UNB.length) { $('bList').innerHTML = '<p class="ok">Все позиции этого поставщика привязаны ✓</p>'; return; }
+  $('bList').innerHTML = '<p class="mut">Без привязки: ' + UNB.filter(o => !o.done).length + '. Показаны первые 40.</p>' + list.map((o, i) =>
+    '<div class="card" style="padding:12px;margin-bottom:8px" data-k="' + esc(o.key) + '">' +
+    (o.hot ? '<span class="no">заказывали · </span>' : '') + '<b>' + esc(o.name) + '</b> <span class="mut">' + esc(o.group) + ' · ' + esc(o.price) + ' ₽</span>' +
+    '<div class="sug">' + suggest(o, 4).map(x => '<button data-id="' + x.m.id + '">✓ ' + esc(x.m.n) + ' <i>' + Math.round(x.s * 100) + '%</i></button>').join('') +
+    '<button data-id="-" style="border-style:dashed">Нет у нас в номенклатуре</button></div>' +
+    '<div class="sug"><input placeholder="Найти наш товар…" style="flex:1;font-size:13px;padding:6px 8px" data-find="1"></div></div>').join('');
+}
+$('bList').addEventListener('input', e => {
+  if (!e.target.dataset.find) return;
+  const box = e.target.parentNode, q = norm(e.target.value).split(' ').filter(Boolean);
+  box.querySelectorAll('button').forEach(b => b.remove());
+  if (!q.length) return;
+  NOM.filter(m => q.every(w => norm(m.n).indexOf(w) >= 0)).slice(0, 6).forEach(m => {
+    const b = document.createElement('button'); b.dataset.id = m.id; b.textContent = '✓ ' + m.n; box.appendChild(b);
+  });
+});
+$('bList').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  const card = b.closest('[data-k]'), key = card.dataset.k;
+  card.classList.add('done');
+  try { await call('apiAdminBind', PIN, $('bSup').value, [{ key, msId: b.dataset.id }]); UNB.find(o => o.key === key).done = true; }
+  catch (err) { card.classList.remove('done'); alert(err.message); }
+});
+$('bAuto').onclick = () => busy($('bAuto'), async () => {
+  const items = [];
+  UNB.filter(o => !o.done).forEach(o => { const s = suggest(o, 2); if (s[0] && s[0].s >= 0.9 && (!s[1] || s[1].s < s[0].s)) { items.push({ key: o.key, msId: s[0].m.id }); o.done = true; } });
+  if (!items.length) { alert('Таких нет'); return; }
+  if (!confirm('Привязать ' + items.length + ' позиций автоматически?')) { items.forEach(it => UNB.find(o => o.key === it.key).done = false); return; }
+  alert(await call('apiAdminBind', PIN, $('bSup').value, items)); drawUnbound();
+});
+
+/* заявки */
+$('oWk').onchange = loadOrders;
+async function loadOrders() {
+  const rows = await call('apiAdminOrders', PIN, $('oWk').value);
+  if (!rows.length) { $('oList').innerHTML = '<p class="mut">Заявок нет</p>'; return; }
+  let prev = '';
+  $('oList').innerHTML = '<table><thead><tr><th>Точка</th><th>Кто</th><th>Товар</th><th>Кол-во</th><th>Комментарий</th></tr></thead><tbody>' +
+    rows.map(r => { const s = r[0] !== prev; prev = r[0]; return '<tr' + (s ? ' style="border-top:2px solid #F26B1D"' : '') + '><td><b>' + (s ? esc(r[0]) : '') + '</b></td><td>' + (s ? esc(r[1]) : '') + '</td><td>' + esc(r[2]) + '</td><td>' + esc(r[3]) + '</td><td class="mut">' + (s ? esc(r[4]) : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+}
+
+/* распределение */
+$('bAlloc').onclick = () => busy($('bAlloc'), async () => {
+  const missing = ST.points.filter(p => !p.at).map(p => p.p);
+  if ($('aWk').value === ST.week.key && missing.length && !confirm('Ещё не ответили: ' + missing.join(', ') + '. Всё равно распределить?')) return;
+  show('r4', 'Считаю… (до минуты)');
+  show('r4', await call('apiAdminAllocate', PIN, $('aWk').value));
+});
+</script>
+</body>
+</html>

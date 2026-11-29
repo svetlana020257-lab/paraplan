@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --or:#F26B1D; --or2:#FFF1E8; --bk:#1E1E1E; --gr:#8A8A8A; --ln:#ECECEC; --ok:#1F9D55; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; color:var(--bk); background:#F6F6F6; }
+  header { background:var(--bk); color:#fff; padding:14px 16px 12px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:18px; font-weight:700; } header h1 b { color:var(--or); }
+  header .wk { font-size:13px; color:#CFCFCF; margin-top:3px; }
+  .wrap { padding:12px 12px 110px; max-width:720px; margin:0 auto; }
+  .card { background:#fff; border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  label.t { font-size:12px; color:var(--gr); display:block; margin-bottom:6px; text-transform:uppercase; letter-spacing:.04em; }
+  select, input[type=text], textarea { width:100%; font-size:16px; padding:11px 12px; border:1.5px solid var(--ln); border-radius:10px; background:#fff; color:var(--bk); outline:none; }
+  select:focus, input:focus, textarea:focus { border-color:var(--or); }
+  .row2 { display:flex; gap:10px; } .row2 > div { flex:1; }
+  .status { font-size:14px; padding:10px 12px; border-radius:10px; background:var(--or2); margin-top:10px; display:none; }
+  .status.ok { background:#E7F6EC; color:#13693A; }
+  .search { position:sticky; top:62px; z-index:4; background:#F6F6F6; padding:4px 0 8px; }
+  .chips { display:flex; gap:6px; overflow-x:auto; padding:8px 0 2px; scrollbar-width:none; } .chips::-webkit-scrollbar { display:none; }
+  .chip { flex:none; padding:7px 12px; border-radius:20px; background:#fff; border:1.5px solid var(--ln); font-size:13px; white-space:nowrap; cursor:pointer; }
+  .chip.on { background:var(--or); border-color:var(--or); color:#fff; }
+  .it { display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--ln); }
+  .it:last-child { border-bottom:0; }
+  .it .nm { flex:1; font-size:14px; line-height:1.3; }
+  .it .meta { font-size:12px; margin-top:3px; color:var(--gr); }
+  .bd { display:inline-block; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; margin-right:5px; }
+  .bd.sk { background:#E7F6EC; color:#13693A; } .bd.po { background:#EFEFEF; color:#555; }
+  .qty { display:flex; align-items:center; gap:4px; flex:none; }
+  .qty button { width:34px; height:34px; border-radius:9px; border:0; background:var(--or2); color:var(--or); font-size:20px; font-weight:700; cursor:pointer; }
+  .qty input { width:46px; text-align:center; font-size:16px; padding:6px 2px; border:1.5px solid var(--ln); border-radius:9px; }
+  .qty.has input { border-color:var(--or); font-weight:700; }
+  .more { text-align:center; color:var(--gr); font-size:13px; padding:12px 0 4px; }
+  .empty { text-align:center; color:var(--gr); padding:30px 10px; font-size:14px; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--ln); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); z-index:6; }
+  .bar .in { max-width:720px; margin:0 auto; display:flex; align-items:center; gap:10px; }
+  .bar .sum { flex:1; font-size:14px; } .bar .sum b { font-size:16px; }
+  .btn { border:0; border-radius:12px; background:var(--or); color:#fff; font-size:16px; font-weight:700; padding:13px 18px; cursor:pointer; }
+  .btn:disabled { background:#CFCFCF; }
+  .btn.ghost { background:#fff; color:var(--bk); border:1.5px solid var(--ln); }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:10; display:none; align-items:flex-end; justify-content:center; }
+  .modal.on { display:flex; }
+  .sheet { background:#fff; width:100%; max-width:720px; max-height:88vh; border-radius:18px 18px 0 0; padding:16px; overflow:auto; }
+  .sheet h2 { margin:0 0 10px; font-size:18px; }
+  .ln { display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--ln); font-size:14px; }
+  .ln .nm { flex:1; } .ln b { min-width:36px; text-align:right; }
+  .ln .x { color:#C0392B; cursor:pointer; padding:0 4px; }
+  .act { display:flex; gap:10px; margin-top:14px; } .act .btn { flex:1; }
+  .load { text-align:center; padding:40px; color:var(--gr); }
+  .toast { position:fixed; left:50%; top:20px; transform:translateX(-50%); background:var(--bk); color:#fff; padding:10px 16px; border-radius:10px; font-size:14px; z-index:20; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>Параплан</b> · Заявка на товар</h1>
+  <div class="wk" id="wk">Загрузка…</div>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <div class="row2">
+      <div><label class="t">Точка</label><select id="point"><option value="">— выберите —</option></select></div>
+      <div><label class="t">Кто заполняет</label><input type="text" id="who" placeholder="Имя"></div>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div id="main" style="display:none">
+    <div class="search">
+      <input type="text" id="q" placeholder="🔍  Поиск: бренд, вкус, крепость…" autocomplete="off">
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="card" id="list"><div class="load">Загружаю прайс…</div></div>
+  </div>
+</div>
+
+<div class="bar" id="bar" style="display:none">
+  <div class="in">
+    <div class="sum" id="sum">Пусто</div>
+    <button class="btn" id="go" disabled>Проверить</button>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="sheet">
+  <h2>Заявка — <span id="mPoint"></span></h2>
+  <div id="mLines"></div>
+  <label class="t" style="margin-top:14px">Комментарий (необязательно)</label>
+  <textarea id="comment" rows="2" placeholder="Например: под клиента, срочно"></textarea>
+  <div class="act">
+    <button class="btn ghost" id="back">Назад</button>
+    <button class="btn" id="send">Отправить</button>
+  </div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+let INIT = null, CAT = [], cart = {}, names = {}, chip = 'Все', SHOW = 60;
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 2500); }
+function call(fn, ...a) { return new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a)); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+function norm(s) { return String(s).toLowerCase().replace(/ё/g,'е').replace(/(\d)([a-zа-я])/g,'$1 $2').replace(/([a-zа-я])(\d)/g,'$1 $2').replace(/[^a-zа-я0-9%.]+/g,' '); }
+
+async function start() {
+  INIT = await call('apiInit');
+  $('wk').textContent = 'Заявка на ' + INIT.week.deadline;
+  INIT.points.forEach(p => { const o = document.createElement('option'); o.value = o.textContent = p; $('point').appendChild(o); });
+  const sp = store.get('pp_point'); if (sp && INIT.points.includes(sp)) $('point').value = sp;
+  $('who').value = store.get('pp_who') || '';
+  loadCatalog();
+  if ($('point').value) pickPoint();
+}
+
+async function loadCatalog() {
+  let raw = null;
+  if (store.get('pp_catv') === INIT.catVer) raw = store.get('pp_cat');
+  if (!raw) { raw = await call('apiCatalog'); store.set('pp_cat', raw); store.set('pp_catv', INIT.catVer); }
+  const d = JSON.parse(raw);
+  CAT = d.items.map(r => ({ id: r[0], n: r[1], g: r[2], s: r[3], t: r[4], k: norm(r[1] + ' ' + r[2] + ' ' + r[4]) }));
+  CAT.forEach(c => names[c.id] = c.n);
+  const top = {};
+  CAT.forEach(c => { const g = c.g.split(' / ')[0]; top[g] = (top[g] || 0) + 1; });
+  const gs = ['Все', 'Есть на складе', 'В заявке'].concat(Object.keys(top).sort((a, b) => top[b] - top[a]));
+  $('chips').innerHTML = gs.map(g => '<div class="chip' + (g === chip ? ' on' : '') + '" data-g="' + esc(g) + '">' + esc(g) + '</div>').join('');
+  render();
+}
+
+async function pickPoint() {
+  const p = $('point').value;
+  store.set('pp_point', p);
+  $('main').style.display = p ? '' : 'none'; $('bar').style.display = p ? '' : 'none';
+  cart = {}; setStatus('');
+  if (!p) return;
+  const my = await call('apiMyOrder', p);
+  my.lines.filter(l => l.id !== '-').forEach(l => { cart[l.id] = l.qty; if (!names[l.id]) names[l.id] = l.name; });
+  $('comment').value = my.comment || '';
+  if (my.sent) setStatus('✓ Заявка отправлена ' + my.sent + (my.who ? ' (' + esc(my.who) + ')' : '') + '. Можно изменить и отправить заново до ' + INIT.week.deadline + '.', true);
+  render(); updBar();
+}
+
+function setStatus(t, ok) { const s = $('status'); s.innerHTML = t; s.style.display = t ? 'block' : 'none'; s.className = 'status' + (ok ? ' ok' : ''); }
+
+function render() {
+  if (!$('point').value) return;
+  const q = norm($('q').value).trim().split(' ').filter(Boolean);
+  let res = CAT;
+  if (chip === 'Есть на складе') res = res.filter(c => c.s > 0);
+  else if (chip === 'В заявке') res = res.filter(c => cart[c.id]);
+  else if (chip !== 'Все') res = res.filter(c => c.g.split(' / ')[0] === chip);
+  if (q.length) res = res.filter(c => q.every(w => c.k.indexOf(w) >= 0));
+  const list = $('list');
+  if (!CAT.length) { list.innerHTML = '<div class="empty">Прайс ещё не загружен. Напишите руководителю.</div>'; return; }
+  if (!res.length) { list.innerHTML = '<div class="empty">Ничего не нашлось. Попробуйте короче: бренд + вкус.</div>'; return; }
+  list.innerHTML = res.slice(0, SHOW).map(c => {
+    const q = cart[c.id] || '';
+    return '<div class="it"><div class="nm">' + esc(c.n) + '<div class="meta">' +
+      (c.s > 0 ? '<span class="bd sk">склад ' + c.s + '</span>' : '<span class="bd po">под заказ' + (c.t ? ' · ' + esc(c.t) : '') + '</span>') +
+      esc(c.g) + '</div></div><div class="qty' + (q ? ' has' : '') + '" data-id="' + esc(c.id) + '">' +
+      '<button data-d="-1">−</button><input inputmode="numeric" value="' + q + '"><button data-d="1">+</button></div></div>';
+  }).join('') + (res.length > SHOW ? '<div class="more">Показаны ' + SHOW + ' из ' + res.length + ' — уточните поиск</div>' : '');
+}
+
+function setQty(id, v) {
+  v = Math.max(0, Math.min(9999, parseInt(v, 10) || 0));
+  if (v) cart[id] = v; else delete cart[id];
+  updBar();
+  return v;
+}
+function updBar() {
+  const ids = Object.keys(cart), n = ids.reduce((s, k) => s + cart[k], 0);
+  $('sum').innerHTML = ids.length ? 'В заявке: <b>' + ids.length + '</b> поз. · <b>' + n + '</b> шт' : 'Заявка пустая';
+  $('go').disabled = false;
+  $('go').textContent = ids.length ? 'Проверить' : 'Отправить пустую';
+}
+
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const box = b.parentNode, id = box.dataset.id, inp = box.querySelector('input');
+  const v = setQty(id, (cart[id] || 0) + Number(b.dataset.d));
+  inp.value = v || ''; box.classList.toggle('has', !!v);
+});
+$('list').addEventListener('input', e => {
+  if (e.target.tagName !== 'INPUT') return;
+  const box = e.target.parentNode; const v = setQty(box.dataset.id, e.target.value); box.classList.toggle('has', !!v);
+});
+$('chips').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  chip = c.dataset.g; document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c)); render(); window.scrollTo(0, 0);
+});
+let tq; $('q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(render, 150); });
+$('point').addEventListener('change', pickPoint);
+$('who').addEventListener('change', () => store.set('pp_who', $('who').value));
+
+$('go').addEventListener('click', () => {
+  $('mPoint').textContent = $('point').value;
+  drawLines(); $('modal').classList.add('on');
+});
+function drawLines() {
+  const ids = Object.keys(cart);
+  $('mLines').innerHTML = ids.length ? ids.map(id => '<div class="ln"><span class="nm">' + esc(names[id] || id) + '</span><b>' + cart[id] +
+    '</b><span class="x" data-id="' + esc(id) + '">✕</span></div>').join('') : '<div class="empty">Нет позиций. Если на этой неделе ничего не нужно — отправьте пустую заявку, чтобы было видно, что точка ответила.</div>';
+}
+$('mLines').addEventListener('click', e => { const x = e.target.closest('.x'); if (!x) return; delete cart[x.dataset.id]; drawLines(); updBar(); render(); });
+$('back').addEventListener('click', () => $('modal').classList.remove('on'));
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') $('modal').classList.remove('on'); });
+
+$('send').addEventListener('click', async () => {
+  const who = $('who').value.trim();
+  if (!who) { toast('Укажите, кто заполняет'); $('modal').classList.remove('on'); $('who').focus(); return; }
+  store.set('pp_who', who);
+  const ids = Object.keys(cart);
+  const lines = ids.length ? ids.map(id => ({ id, name: names[id] || id, qty: cart[id] })) : [{ id: '-', name: 'Ничего не нужно', qty: 1 }];
+  $('send').disabled = true; $('send').textContent = 'Отправляю…';
+  try {
+    const r = await call('apiSubmit', $('point').value, who, lines, $('comment').value);
+    $('modal').classList.remove('on');
+    setStatus('✓ Заявка отправлена ' + r.sent + '. Можно изменить и отправить заново до ' + INIT.week.deadline + '.', true);
+    toast('Заявка отправлена ✓'); window.scrollTo(0, 0);
+  } catch (e) { toast('Ошибка: ' + e.message); }
+  $('send').disabled = false; $('send').textContent = 'Отправить';
+});
+
+start().catch(e => { $('wk').textContent = 'Ошибка загрузки: ' + e.message; });
+</script>
+</body>
+</html>

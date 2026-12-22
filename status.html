@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мой заказ — Параплан</title>
+<!--
+  Страница для постоянника: вводит код с визитки и видит, что с его заказами (принят / в пути / на точке).
+  Названий товаров здесь нет — только статусы. Через страницу ничего не продаём.
+  Данные — скрипт «Параплан — Постоянники» (apps-script/postoyanniki), действия status и wish.
+  Ссылку можно давать с кодом: status.html?c=6191
+-->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:#1b1a19;color:#fff;font-family:Roboto,"Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.4}
+.wrap{max-width:440px;margin:0 auto;padding:28px 18px 40px}
+.brand{display:flex;align-items:center;margin-bottom:26px}
+.logo{width:44px;height:44px;border-radius:50%;background:#E87A1E;color:#1b1a19;font-weight:900;font-size:22px;text-align:center;line-height:44px;margin-right:12px}
+.brand b{display:block;font-size:20px;letter-spacing:.3px}
+.brand span{display:block;font-size:13px;color:#c9c3bc}
+h1{font-size:26px;margin:0 0 8px}
+.lead{color:#c9c3bc;margin:0 0 20px}
+.card{background:#fff;color:#1b1a19;border-radius:16px;padding:18px}
+label{display:block;font-size:13px;color:#5b5550;margin-bottom:6px}
+input,textarea{width:100%;border:2px solid #d8d2cb;border-radius:12px;padding:12px 14px;font:inherit;outline:0;background:#fff;color:#1b1a19}
+input{height:56px;font-size:24px;font-weight:700;letter-spacing:3px;text-align:center;text-transform:uppercase}
+input:focus,textarea:focus{border-color:#E87A1E}
+textarea{min-height:90px;resize:vertical;font-size:16px}
+.btn{display:block;width:100%;border:0;border-radius:12px;min-height:54px;margin-top:12px;font:inherit;font-weight:700;font-size:17px;background:#E87A1E;color:#1b1a19;cursor:pointer}
+.btn.gy{background:#2e2c2a;color:#fff}
+.btn:disabled{opacity:.6}
+.err{color:#b4232c;font-size:14px;margin-top:10px;min-height:1em}
+.hello{font-size:15px;color:#5b5550;margin-bottom:12px}
+.hello b{color:#1b1a19}
+.it{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ebe7e2;padding:12px 0}
+.it:first-of-type{border-top:0}
+.it span{color:#5b5550}
+.pill{font-size:14px;font-weight:700;border-radius:999px;padding:6px 12px}
+.p-принят{background:#ebe7e2;color:#3d3935}
+.p-в{background:#dfeefa;color:#1d5f93}
+.p-на{background:#fde6d2;color:#9a4b07}
+.none{color:#5b5550;padding:6px 0}
+.note{font-size:13px;color:#8a837c;margin-top:12px}
+.sec{margin-top:16px}
+.ok{color:#256b2a;font-size:14px;margin-top:10px}
+.foot{color:#8a837c;font-size:12.5px;text-align:center;margin-top:22px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="logo">П</div><div><b>Параплан</b><span>Заказы для постоянных покупателей</span></div></div>
+
+  <div id="vCode">
+    <h1>Мой заказ</h1>
+    <p class="lead">Введите код с визитки — покажем, что с вашим заказом.</p>
+    <div class="card">
+      <label for="code">Код клиента</label>
+      <input id="code" inputmode="text" autocomplete="off" maxlength="8" placeholder="1234">
+      <button class="btn" id="go">Показать</button>
+      <div class="err" id="err"></div>
+    </div>
+  </div>
+
+  <div id="vStatus" hidden>
+    <div class="card">
+      <div class="hello" id="hello"></div>
+      <div id="items"></div>
+      <div class="note" id="done"></div>
+    </div>
+
+    <div class="card sec">
+      <label for="wish">Чего вам не хватает на точке?</label>
+      <textarea id="wish" maxlength="300" placeholder="Например: жидкость любимого вкуса или картриджи к вашему устройству"></textarea>
+      <button class="btn" id="send">Отправить пожелание</button>
+      <div class="err" id="werr"></div>
+      <div class="ok" id="wok" hidden>Спасибо! Передали продавцам, они свяжутся с вами.</div>
+    </div>
+
+    <button class="btn gy" id="other">Другой код</button>
+  </div>
+
+  <div class="foot">Продажа только на точках Параплан, лицам старше 18 лет.</div>
+</div>
+
+<script>
+// адрес веб-приложения «Параплан — Постоянники» (…/exec)
+var API='';
+
+var $=function(id){return document.getElementById(id)};
+var code='';
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function plural(n,a,b,c){var m=n%10,h=n%100;return m===1&&h!==11?a:(m>=2&&m<=4&&(h<10||h>=20)?b:c)}
+
+function get(url,ok,fail){
+  fetch(url).then(function(r){return r.json()}).then(function(d){d&&d.ok?ok(d):fail(d&&d.error||'Ошибка')}).catch(function(){fail('Нет связи, попробуйте позже')});
+}
+function post(body,ok,fail){
+  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+    .then(function(r){return r.json()}).then(function(d){d&&d.ok?ok(d):fail(d&&d.error||'Ошибка')}).catch(function(){fail('Нет связи, попробуйте позже')});
+}
+
+function show(c){
+  code=String(c||'').replace(/\s/g,'').toUpperCase();
+  if(code.length<4){$('err').textContent='В коде минимум 4 символа';return}
+  if(!API){$('err').textContent='Страница ещё настраивается';return}
+  $('err').textContent='';$('go').disabled=true;$('go').textContent='Ищем…';
+  get(API+'?action=status&code='+encodeURIComponent(code),function(d){
+    $('go').disabled=false;$('go').textContent='Показать';
+    try{localStorage.setItem('pp_code',code)}catch(e){}
+    $('hello').innerHTML='Код <b>'+esc(code)+'</b> · точка <b>'+esc(d.point)+'</b>';
+    var it=d.items||[];
+    $('items').innerHTML=it.length?it.map(function(x,i){
+      return '<div class="it"><span>Заказ '+(i+1)+'</span><span class="pill p-'+esc(x.status.split(' ')[0])+'">'+esc(x.status)+'</span></div>'}).join('')
+      :'<div class="none">Сейчас заказов в работе нет.</div>';
+    $('done').textContent=d.done?'Уже выдано: '+d.done+' '+plural(d.done,'заказ','заказа','заказов')+'.':'';
+    if(it.some(function(x){return x.status==='на точке'}))$('done').textContent+=' Заказ ждёт вас на точке — заберите, когда будет удобно.';
+    $('vCode').hidden=true;$('vStatus').hidden=false;
+  },function(e){$('go').disabled=false;$('go').textContent='Показать';$('err').textContent=e});
+}
+
+$('go').onclick=function(){show($('code').value)};
+$('code').onkeydown=function(e){if(e.key==='Enter')show(this.value)};
+$('other').onclick=function(){$('vStatus').hidden=true;$('vCode').hidden=false;$('code').value='';$('code').focus()};
+$('send').onclick=function(){
+  var t=$('wish').value.trim();if(!t){$('werr').textContent='Напишите пожелание';return}
+  $('werr').textContent='';$('send').disabled=true;
+  post({action:'wish',code:code,text:t},function(){$('send').disabled=false;$('wish').value='';$('wok').hidden=false},
+    function(e){$('send').disabled=false;$('werr').textContent=e});
+};
+
+(function(){
+  var m=location.search.match(/[?&]c=([^&]+)/), c=m?decodeURIComponent(m[1]):'';
+  if(!c){try{c=localStorage.getItem('pp_code')||''}catch(e){}}
+  if(c){$('code').value=c;show(c)}
+})();
+</script>
+</body>
+</html>
